@@ -1,0 +1,13 @@
+{
+  "name": "local-postman",
+  "version": "1.0.0",
+  "description": "本地Postman API测试工具",
+  "main": "app.py",
+  "scripts": {
+    "start": "python app.py"
+  },
+  "dependencies": {
+    "flask": ">=2.0.0",
+    "requests": ">=2.25.0"
+  }
+}

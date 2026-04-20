@@ -1,0 +1,806 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Local Postman - API Testing Tool</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #1e1e1e;
+            color: #d4d4d4;
+            height: 100vh;
+            overflow: hidden;
+        }
+        .container {
+            display: flex;
+            height: 100vh;
+        }
+        .sidebar {
+            width: 280px;
+            background: #252526;
+            border-right: 1px solid #3c3c3c;
+            display: flex;
+            flex-direction: column;
+        }
+        .sidebar-header {
+            padding: 16px;
+            border-bottom: 1px solid #3c3c3c;
+        }
+        .sidebar-actions {
+            display: flex;
+            gap: 8px;
+            padding: 12px;
+            border-bottom: 1px solid #3c3c3c;
+        }
+        .clear-history-btn {
+            flex: 1;
+            padding: 8px;
+            background: #3c3c3c;
+            border: none;
+            border-radius: 4px;
+            color: #d4d4d4;
+            font-size: 12px;
+            cursor: pointer;
+        }
+        .clear-history-btn:hover {
+            background: #4a4a4a;
+        }
+        .sidebar-tabs {
+            display: flex;
+            border-bottom: 1px solid #3c3c3c;
+        }
+        .sidebar-tab {
+            flex: 1;
+            padding: 10px;
+            text-align: center;
+            cursor: pointer;
+            font-size: 12px;
+            color: #808080;
+            border-bottom: 2px solid transparent;
+        }
+        .sidebar-tab.active {
+            color: #d4d4d4;
+            border-bottom-color: #007acc;
+        }
+        .sidebar-content {
+            flex: 1;
+            overflow-y: auto;
+            padding: 12px;
+        }
+        .history-item, .collection-item {
+            padding: 10px;
+            margin-bottom: 8px;
+            background: #2d2d2d;
+            border-radius: 4px;
+            cursor: pointer;
+            border-left: 3px solid transparent;
+            position: relative;
+        }
+        .history-item:hover, .collection-item:hover {
+            background: #3c3c3c;
+        }
+        .history-item.get { border-left-color: #61affe; }
+        .history-item.post { border-left-color: #49cc90; }
+        .history-item.put { border-left-color: #fca130; }
+        .history-item.delete { border-left-color: #f93e3e; }
+        .history-item.patch { border-left-color: #50e3c2; }
+        .method-badge {
+            display: inline-block;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-size: 10px;
+            font-weight: bold;
+            margin-right: 8px;
+        }
+        .method-badge.get { background: #61affe; color: #000; }
+        .method-badge.post { background: #49cc90; color: #000; }
+        .method-badge.put { background: #fca130; color: #000; }
+        .method-badge.delete { background: #f93e3e; color: #fff; }
+        .method-badge.patch { background: #50e3c2; color: #000; }
+        .history-url {
+            font-size: 11px;
+            color: #808080;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            margin-top: 4px;
+        }
+        .delete-btn {
+            position: absolute;
+            top: 8px;
+            right: 8px;
+            width: 20px;
+            height: 20px;
+            background: #f93e3e;
+            border: none;
+            border-radius: 3px;
+            color: white;
+            font-size: 12px;
+            cursor: pointer;
+            opacity: 0;
+            transition: opacity 0.2s;
+        }
+        .history-item:hover .delete-btn {
+            opacity: 1;
+        }
+        .delete-btn:hover {
+            background: #ff5555;
+        }
+        .main-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        .request-bar {
+            padding: 16px;
+            background: #2d2d2d;
+            border-bottom: 1px solid #3c3c3c;
+            display: flex;
+            gap: 8px;
+        }
+        .method-select {
+            width: 120px;
+            padding: 10px;
+            background: #3c3c3c;
+            border: 1px solid #3c3c3c;
+            border-radius: 4px;
+            color: #d4d4d4;
+            font-size: 14px;
+            cursor: pointer;
+        }
+        .url-input {
+            flex: 1;
+            padding: 10px 14px;
+            background: #3c3c3c;
+            border: 1px solid #3c3c3c;
+            border-radius: 4px;
+            color: #d4d4d4;
+            font-size: 14px;
+        }
+        .url-input:focus {
+            outline: none;
+            border-color: #007acc;
+        }
+        .send-btn {
+            padding: 10px 24px;
+            background: #007acc;
+            border: none;
+            border-radius: 4px;
+            color: white;
+            font-size: 14px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        .send-btn:hover {
+            background: #0062a3;
+        }
+        .request-tabs {
+            display: flex;
+            background: #252526;
+            border-bottom: 1px solid #3c3c3c;
+        }
+        .request-tab {
+            padding: 12px 20px;
+            cursor: pointer;
+            color: #808080;
+            font-size: 13px;
+            border-bottom: 2px solid transparent;
+        }
+        .request-tab.active {
+            color: #d4d4d4;
+            border-bottom-color: #007acc;
+        }
+        .request-panel {
+            flex: 1;
+            overflow-y: auto;
+            padding: 16px;
+        }
+        .param-row, .header-row {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 8px;
+        }
+        .param-key, .param-value, .header-key, .header-value {
+            flex: 1;
+            padding: 8px;
+            background: #3c3c3c;
+            border: 1px solid #3c3c3c;
+            border-radius: 4px;
+            color: #d4d4d4;
+            font-size: 13px;
+        }
+        .param-key:focus, .param-value:focus, .header-key:focus, .header-value:focus {
+            outline: none;
+            border-color: #007acc;
+        }
+        .delete-row-btn {
+            padding: 8px 12px;
+            background: #f93e3e;
+            border: none;
+            border-radius: 4px;
+            color: white;
+            cursor: pointer;
+            font-size: 12px;
+        }
+        .add-row-btn {
+            padding: 8px 16px;
+            background: #3c3c3c;
+            border: 1px dashed #808080;
+            border-radius: 4px;
+            color: #808080;
+            cursor: pointer;
+            font-size: 12px;
+            margin-top: 8px;
+        }
+        .add-row-btn:hover {
+            border-color: #d4d4d4;
+            color: #d4d4d4;
+        }
+        .body-type-select {
+            margin-bottom: 12px;
+        }
+        .body-type-select label {
+            margin-right: 16px;
+            cursor: pointer;
+        }
+        .body-type-select input {
+            margin-right: 4px;
+        }
+        .body-textarea {
+            width: 100%;
+            min-height: 200px;
+            padding: 12px;
+            background: #3c3c3c;
+            border: 1px solid #3c3c3c;
+            border-radius: 4px;
+            color: #d4d4d4;
+            font-family: 'Consolas', monospace;
+            font-size: 13px;
+            resize: vertical;
+        }
+        .body-textarea:focus {
+            outline: none;
+            border-color: #007acc;
+        }
+        .response-area {
+            border-top: 1px solid #3c3c3c;
+            background: #1e1e1e;
+        }
+        .response-header {
+            padding: 12px 16px;
+            background: #252526;
+            border-bottom: 1px solid #3c3c3c;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .response-status {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+        .status-code {
+            padding: 4px 10px;
+            border-radius: 4px;
+            font-weight: bold;
+            font-size: 13px;
+        }
+        .status-code.success { background: #49cc90; color: #000; }
+        .status-code.redirect { background: #fca130; color: #000; }
+        .status-code.client-error { background: #f93e3e; color: #fff; }
+        .status-code.server-error { background: #f93e3e; color: #fff; }
+        .response-meta {
+            font-size: 12px;
+            color: #808080;
+        }
+        .response-tabs {
+            display: flex;
+            background: #252526;
+            border-bottom: 1px solid #3c3c3c;
+        }
+        .response-tab {
+            padding: 10px 16px;
+            cursor: pointer;
+            color: #808080;
+            font-size: 12px;
+            border-bottom: 2px solid transparent;
+        }
+        .response-tab.active {
+            color: #d4d4d4;
+            border-bottom-color: #007acc;
+        }
+        .response-content {
+            padding: 16px;
+            overflow-y: auto;
+            max-height: calc(100vh - 450px);
+        }
+        .response-body {
+            background: #2d2d2d;
+            border-radius: 4px;
+            padding: 12px;
+            font-family: 'Consolas', monospace;
+            font-size: 13px;
+            white-space: pre-wrap;
+            word-break: break-all;
+            max-height: 400px;
+            overflow-y: auto;
+        }
+        .response-headers-list {
+            background: #2d2d2d;
+            border-radius: 4px;
+            padding: 12px;
+        }
+        .response-header-item {
+            padding: 8px 0;
+            border-bottom: 1px solid #3c3c3c;
+            font-size: 13px;
+            line-height: 1.5;
+            word-break: break-all;
+        }
+        .response-header-item:last-child {
+            border-bottom: none;
+        }
+        .header-name {
+            color: #9cdcfe;
+            font-weight: 500;
+        }
+        .header-value {
+            color: #ce9178;
+            display: inline-block;
+            margin-left: 8px;
+        }
+        .empty-state {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            color: #808080;
+        }
+        .empty-state-icon {
+            font-size: 48px;
+            margin-bottom: 16px;
+        }
+        .loading {
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 40px;
+        }
+        .loading.show {
+            display: flex;
+        }
+        .spinner {
+            width: 40px;
+            height: 40px;
+            border: 3px solid #3c3c3c;
+            border-top-color: #007acc;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        .hidden {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="sidebar">
+            <div class="sidebar-header">
+                <h2>Local Postman</h2>
+            </div>
+            <div class="sidebar-actions">
+                <button class="clear-history-btn" onclick="clearAllHistory()">Clear All</button>
+            </div>
+            <div class="sidebar-tabs">
+                <div class="sidebar-tab active" data-tab="history">历史</div>
+                <div class="sidebar-tab" data-tab="collections">收藏</div>
+            </div>
+            <div class="sidebar-content" id="historyList">
+            </div>
+            <div class="sidebar-content hidden" id="collectionsList">
+            </div>
+        </div>
+        <div class="main-content">
+            <div class="request-bar">
+                <select class="method-select" id="method">
+                    <option value="GET">GET</option>
+                    <option value="POST">POST</option>
+                    <option value="PUT">PUT</option>
+                    <option value="DELETE">DELETE</option>
+                    <option value="PATCH">PATCH</option>
+                    <option value="HEAD">HEAD</option>
+                    <option value="OPTIONS">OPTIONS</option>
+                </select>
+                <input type="text" class="url-input" id="url" placeholder="Enter request URL">
+                <button class="send-btn" id="sendBtn">Send</button>
+                <button class="send-btn" id="saveBtn" style="background: #49cc90;">Save</button>
+            </div>
+            <div class="request-tabs">
+                <div class="request-tab active" data-tab="params">Params</div>
+                <div class="request-tab" data-tab="headers">Headers</div>
+                <div class="request-tab" data-tab="body">Body</div>
+            </div>
+            <div class="request-panel" id="paramsPanel">
+                <div id="paramsList"></div>
+                <button class="add-row-btn" onclick="addParam()">+ Add Parameter</button>
+            </div>
+            <div class="request-panel hidden" id="headersPanel">
+                <div id="headersList"></div>
+                <button class="add-row-btn" onclick="addHeader()">+ Add Header</button>
+            </div>
+            <div class="request-panel hidden" id="bodyPanel">
+                <div class="body-type-select">
+                    <label><input type="radio" name="bodyType" value="none" checked> None</label>
+                    <label><input type="radio" name="bodyType" value="json"> JSON</label>
+                    <label><input type="radio" name="bodyType" value="form"> Form Data</label>
+                    <label><input type="radio" name="bodyType" value="text"> Raw Text</label>
+                </div>
+                <textarea class="body-textarea" id="bodyContent" placeholder="Enter request body"></textarea>
+            </div>
+            <div class="response-area" id="responseArea">
+                <div class="response-header">
+                    <div class="response-status">
+                        <span class="response-meta">Response</span>
+                    </div>
+                    <div class="response-meta" id="responseMeta"></div>
+                </div>
+                <div class="response-tabs">
+                    <div class="response-tab active" data-tab="body">Body</div>
+                    <div class="response-tab" data-tab="headers">Headers</div>
+                </div>
+                <div class="response-content" id="responseBody">
+                    <div class="empty-state">
+                        <div class="empty-state-icon">📡</div>
+                        <div>Enter a URL and click Send to see the response</div>
+                    </div>
+                </div>
+                <div class="response-content hidden" id="responseHeaders">
+                </div>
+                <div class="loading" id="loading">
+                    <div class="spinner"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentResponse = null;
+
+        document.querySelectorAll('.sidebar-tab').forEach(tab => {
+            tab.addEventListener('click', () => {
+                document.querySelectorAll('.sidebar-tab').forEach(t => t.classList.remove('active'));
+                tab.classList.add('active');
+                const tabName = tab.dataset.tab;
+                document.getElementById('historyList').classList.toggle('hidden', tabName !== 'history');
+                document.getElementById('collectionsList').classList.toggle('hidden', tabName !== 'collections');
+                if (tabName === 'history') loadHistory();
+                if (tabName === 'collections') loadCollections();
+            });
+        });
+
+        document.querySelectorAll('.request-tab').forEach(tab => {
+            tab.addEventListener('click', () => {
+                document.querySelectorAll('.request-tab').forEach(t => t.classList.remove('active'));
+                tab.classList.add('active');
+                const tabName = tab.dataset.tab;
+                document.getElementById('paramsPanel').classList.toggle('hidden', tabName !== 'params');
+                document.getElementById('headersPanel').classList.toggle('hidden', tabName !== 'headers');
+                document.getElementById('bodyPanel').classList.toggle('hidden', tabName !== 'body');
+            });
+        });
+
+        document.querySelectorAll('.response-tab').forEach(tab => {
+            tab.addEventListener('click', () => {
+                document.querySelectorAll('.response-tab').forEach(t => t.classList.remove('active'));
+                tab.classList.add('active');
+                const tabName = tab.dataset.tab;
+                document.getElementById('responseBody').classList.toggle('hidden', tabName !== 'body');
+                document.getElementById('responseHeaders').classList.toggle('hidden', tabName !== 'headers');
+            });
+        });
+
+        function addParam() {
+            const paramsList = document.getElementById('paramsList');
+            const row = document.createElement('div');
+            row.className = 'param-row';
+            row.innerHTML = `
+                <input type="text" class="param-key" placeholder="Parameter name">
+                <input type="text" class="param-value" placeholder="Parameter value">
+                <button class="delete-row-btn" onclick="this.parentElement.remove()">×</button>
+            `;
+            paramsList.appendChild(row);
+        }
+
+        function addHeader() {
+            const headersList = document.getElementById('headersList');
+            const row = document.createElement('div');
+            row.className = 'header-row';
+            row.innerHTML = `
+                <input type="text" class="header-key" placeholder="Header name">
+                <input type="text" class="header-value" placeholder="Header value">
+                <button class="delete-row-btn" onclick="this.parentElement.remove()">×</button>
+            `;
+            headersList.appendChild(row);
+        }
+
+        function getParams() {
+            const params = {};
+            document.querySelectorAll('#paramsList .param-row').forEach(row => {
+                const key = row.querySelector('.param-key').value.trim();
+                const value = row.querySelector('.param-value').value.trim();
+                if (key) params[key] = value;
+            });
+            return params;
+        }
+
+        function getHeaders() {
+            const headers = {};
+            document.querySelectorAll('#headersList .header-row').forEach(row => {
+                const key = row.querySelector('.header-key').value.trim();
+                const value = row.querySelector('.header-value').value.trim();
+                if (key) headers[key] = value;
+            });
+            return headers;
+        }
+
+        function getBody() {
+            const bodyType = document.querySelector('input[name="bodyType"]:checked').value;
+            if (bodyType === 'none') return null;
+            const content = document.getElementById('bodyContent').value;
+            if (!content.trim()) return null;
+            if (bodyType === 'json') {
+                try {
+                    return JSON.parse(content);
+                } catch {
+                    return content;
+                }
+            }
+            return content;
+        }
+
+        document.getElementById('sendBtn').addEventListener('click', sendRequest);
+
+        async function sendRequest() {
+            const url = document.getElementById('url').value.trim();
+            if (!url) {
+                alert('Please enter a URL');
+                return;
+            }
+
+            const method = document.getElementById('method').value;
+            const headers = getHeaders();
+            const params = getParams();
+            const body = getBody();
+            const bodyType = document.querySelector('input[name="bodyType"]:checked').value;
+
+            document.getElementById('loading').classList.add('show');
+            document.getElementById('responseBody').innerHTML = '';
+            document.getElementById('responseHeaders').innerHTML = '';
+
+            try {
+                const response = await fetch('/api/send_request', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ url, method, headers, params, body, body_type: bodyType })
+                });
+
+                const result = await response.json();
+                currentResponse = result;
+
+                if (result.error) {
+                    document.getElementById('responseBody').innerHTML = `
+                        <div class="empty-state">
+                            <div class="empty-state-icon">❌</div>
+                            <div>${result.error}</div>
+                        </div>
+                    `;
+                } else {
+                    displayResponse(result);
+                }
+            } catch (error) {
+                document.getElementById('responseBody').innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-state-icon">❌</div>
+                        <div>Request failed: ${error.message}</div>
+                    </div>
+                `;
+            }
+
+            document.getElementById('loading').classList.remove('show');
+            loadHistory();
+        }
+
+        function displayResponse(result) {
+            const statusCode = result.status_code;
+            let statusClass = 'success';
+            if (statusCode >= 300 && statusCode < 400) statusClass = 'redirect';
+            else if (statusCode >= 400 && statusCode < 500) statusClass = 'client-error';
+            else if (statusCode >= 500) statusClass = 'server-error';
+
+            document.querySelector('.response-status').innerHTML = `
+                <span class="status-code ${statusClass}">${statusCode} ${result.status_text}</span>
+                <span class="response-meta">Time: ${result.elapsed_time}ms</span>
+                <span class="response-meta">Size: ${formatSize(result.size)}</span>
+            `;
+
+            let formattedBody = result.body;
+            if (result.body_type === 'json') {
+                try {
+                    formattedBody = JSON.stringify(JSON.parse(result.body), null, 2);
+                } catch {}
+            }
+            document.getElementById('responseBody').innerHTML = `<div class="response-body">${escapeHtml(formattedBody)}</div>`;
+
+            let headersHtml = '<div class="response-headers-list">';
+            for (const [key, value] of Object.entries(result.headers)) {
+                headersHtml += `<div class="response-header-item">
+                    <span class="header-name">${escapeHtml(key)}</span>: 
+                    <span class="header-value">${escapeHtml(value)}</span>
+                </div>`;
+            }
+            headersHtml += '</div>';
+            document.getElementById('responseHeaders').innerHTML = headersHtml;
+        }
+
+        function formatSize(bytes) {
+            if (bytes < 1024) return bytes + ' B';
+            if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(2) + ' KB';
+            return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        async function loadHistory() {
+            try {
+                const response = await fetch('/api/history');
+                const history = await response.json();
+                const historyList = document.getElementById('historyList');
+
+                if (history.length === 0) {
+                    historyList.innerHTML = '<div style="color: #808080; text-align: center; padding: 20px;">No history yet</div>';
+                    return;
+                }
+
+                historyList.innerHTML = history.map(item => `
+                    <div class="history-item ${item.method.toLowerCase()}" onclick="loadHistoryItem('${item.id}')">
+                        <span class="method-badge ${item.method.toLowerCase()}">${item.method}</span>
+                        <span>${item.status_code}</span>
+                        <div class="history-url">${escapeHtml(item.url)}</div>
+                        <button class="delete-btn" onclick="event.stopPropagation(); deleteHistoryItem('${item.id}')">×</button>
+                    </div>
+                `).join('');
+            } catch (error) {
+                console.error('Failed to load history:', error);
+            }
+        }
+
+        function loadHistoryItem(id) {
+            fetch('/api/history/' + id)
+                .then(res => res.json())
+                .then(item => {
+                    document.getElementById('method').value = item.method;
+                    document.getElementById('url').value = item.url;
+
+                    document.getElementById('paramsList').innerHTML = '';
+                    if (item.params) {
+                        Object.entries(item.params).forEach(([key, value]) => {
+                            const row = document.createElement('div');
+                            row.className = 'param-row';
+                            row.innerHTML = `
+                                <input type="text" class="param-key" placeholder="Parameter name" value="${escapeHtml(key)}">
+                                <input type="text" class="param-value" placeholder="Parameter value" value="${escapeHtml(value)}">
+                                <button class="delete-row-btn" onclick="this.parentElement.remove()">×</button>
+                            `;
+                            document.getElementById('paramsList').appendChild(row);
+                        });
+                    }
+                    if (document.getElementById('paramsList').children.length === 0) addParam();
+
+                    document.getElementById('headersList').innerHTML = '';
+                    if (item.headers) {
+                        Object.entries(item.headers).forEach(([key, value]) => {
+                            const row = document.createElement('div');
+                            row.className = 'header-row';
+                            row.innerHTML = `
+                                <input type="text" class="header-key" placeholder="Header name" value="${escapeHtml(key)}">
+                                <input type="text" class="header-value" placeholder="Header value" value="${escapeHtml(value)}">
+                                <button class="delete-row-btn" onclick="this.parentElement.remove()">×</button>
+                            `;
+                            document.getElementById('headersList').appendChild(row);
+                        });
+                    }
+                    if (document.getElementById('headersList').children.length === 0) addHeader();
+
+                    const bodyType = item.body_type || 'none';
+                    document.querySelector('input[name="bodyType"][value="' + bodyType + '"]').checked = true;
+                    document.getElementById('bodyContent').value = item.body ? (typeof item.body === 'object' ? JSON.stringify(item.body, null, 2) : item.body) : '';
+
+                    document.querySelector('.request-tab[data-tab="params"]').click();
+                })
+                .catch(err => alert('Failed to load history item: ' + err.message));
+        }
+
+        function deleteHistoryItem(id) {
+            fetch('/api/history/' + id, { method: 'DELETE' })
+                .then(() => loadHistory())
+                .catch(err => alert('Failed to delete: ' + err.message));
+        }
+
+        function clearAllHistory() {
+            if (confirm('Clear all history?')) {
+                fetch('/api/history', { method: 'DELETE' })
+                    .then(() => loadHistory())
+                    .catch(err => alert('Failed to clear: ' + err.message));
+            }
+        }
+
+        document.getElementById('saveBtn').addEventListener('click', () => {
+            const name = prompt('Collection name:');
+            if (!name) return;
+            const requestData = {
+                name: name,
+                requests: [{
+                    method: document.getElementById('method').value,
+                    url: document.getElementById('url').value,
+                    headers: getHeaders(),
+                    params: getParams(),
+                    body: getBody(),
+                    body_type: document.querySelector('input[name="bodyType"]:checked').value
+                }]
+            };
+            fetch('/api/collections', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(requestData)
+            })
+            .then(res => res.json())
+            .then(() => {
+                alert('Saved to collection!');
+                loadCollections();
+            })
+            .catch(err => alert('Failed to save: ' + err.message));
+        });
+
+        async function loadCollections() {
+            try {
+                const response = await fetch('/api/collections');
+                const collections = await response.json();
+                const collectionsList = document.getElementById('collectionsList');
+
+                if (Object.keys(collections).length === 0) {
+                    collectionsList.innerHTML = '<div style="color: #808080; text-align: center; padding: 20px;">No collections yet</div>';
+                    return;
+                }
+
+                collectionsList.innerHTML = Object.values(collections).map(col => `
+                    <div class="collection-item">
+                        <div style="font-weight: bold; margin-bottom: 4px;">${escapeHtml(col.name)}</div>
+                        <div style="font-size: 11px; color: #808080;">${col.requests.length} requests</div>
+                    </div>
+                `).join('');
+            } catch (error) {
+                console.error('Failed to load collections:', error);
+            }
+        }
+
+        addParam();
+        addHeader();
+        loadHistory();
+    </script>
+</body>
+</html>
